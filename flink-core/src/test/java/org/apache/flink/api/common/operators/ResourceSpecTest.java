@@ -282,4 +282,82 @@ class ResourceSpecTest {
 
         assertThat(resourceSpec.subtract(resourceSpec).getExtendedResources()).isEmpty();
     }
+
+    @Test
+    void testParameterlessBuilder() {
+        // Test that parameterless builder creates spec with default values
+        final ResourceSpec spec = ResourceSpec.newBuilder()
+                .build();
+
+        assertThat(spec.getCpuCores()).isEqualTo(new CPUResource(1.0));
+        assertThat(spec.getTaskHeapMemory().getMebiBytes()).isEqualTo(512);
+        assertThat(spec.getTaskOffHeapMemory().getMebiBytes()).isZero();
+        assertThat(spec.getManagedMemory().getMebiBytes()).isZero();
+        assertThat(spec.getExtendedResources()).isEmpty();
+    }
+
+    @Test
+    void testParameterlessBuilderWithCustomValues() {
+        // Test that parameterless builder can be customized
+        final ResourceSpec spec = ResourceSpec.newBuilder()
+                .setCpuCores(4.0)
+                .setTaskHeapMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(2048))
+                .setManagedMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(1024))
+                .build();
+
+        assertThat(spec.getCpuCores()).isEqualTo(new CPUResource(4.0));
+        assertThat(spec.getTaskHeapMemory().getMebiBytes()).isEqualTo(2048);
+        assertThat(spec.getManagedMemory().getMebiBytes()).isEqualTo(1024);
+    }
+
+    @Test
+    void testSetExtendedResourcesMap() {
+        // Test the convenience method for setting extended resources from a map
+        final java.util.Map<String, Double> extendedResourcesMap = new java.util.HashMap<>();
+        extendedResourcesMap.put("GPU", 2.0);
+        extendedResourcesMap.put("FPGA", 1.5);
+
+        final ResourceSpec spec = ResourceSpec.newBuilder()
+                .setCpuCores(2.0)
+                .setTaskHeapMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(1024))
+                .setExtendedResourcesMap(extendedResourcesMap)
+                .build();
+
+        assertThat(spec.getExtendedResource("GPU"))
+                .hasValue(new ExternalResource("GPU", 2.0));
+        assertThat(spec.getExtendedResource("FPGA"))
+                .hasValue(new ExternalResource("FPGA", 1.5));
+        assertThat(spec.getExtendedResources()).hasSize(2);
+    }
+
+    @Test
+    void testSetExtendedResourcesMapEmpty() {
+        // Test that empty map works correctly
+        final ResourceSpec spec = ResourceSpec.newBuilder()
+                .setCpuCores(1.0)
+                .setTaskHeapMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(512))
+                .setExtendedResourcesMap(java.util.Collections.emptyMap())
+                .build();
+
+        assertThat(spec.getExtendedResources()).isEmpty();
+    }
+
+    @Test
+    void testBuilderChaining() {
+        // Test that all builder methods can be chained
+        final ResourceSpec spec = ResourceSpec.newBuilder()
+                .setCpuCores(4.0)
+                .setTaskHeapMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(4096))
+                .setTaskOffHeapMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(512))
+                .setManagedMemory(org.apache.flink.configuration.MemorySize.ofMebiBytes(2048))
+                .setExtendedResourcesMap(java.util.Map.of("GPU", 1.0))
+                .build();
+
+        assertThat(spec.getCpuCores()).isEqualTo(new CPUResource(4.0));
+        assertThat(spec.getTaskHeapMemory().getMebiBytes()).isEqualTo(4096);
+        assertThat(spec.getTaskOffHeapMemory().getMebiBytes()).isEqualTo(512);
+        assertThat(spec.getManagedMemory().getMebiBytes()).isEqualTo(2048);
+        assertThat(spec.getExtendedResource("GPU"))
+                .hasValue(new ExternalResource("GPU", 1.0));
+    }
 }

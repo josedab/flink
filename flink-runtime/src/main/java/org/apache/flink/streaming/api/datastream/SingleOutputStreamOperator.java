@@ -174,19 +174,33 @@ public class SingleOutputStreamOperator<T> extends DataStream<T> {
     }
 
     //	---------------------------------------------------------------------------
-    //	 Fine-grained resource profiles are an incomplete work-in-progress feature
-    //	 The setters are hence private at this point.
+    //	 Per-Operator Resource Management
     //	---------------------------------------------------------------------------
 
     /**
-     * Sets the minimum and preferred resources for this operator, and the lower and upper resource
-     * limits will be considered in dynamic resource resize feature for future plan.
+     * Sets the minimum and preferred resources for this operator.
+     *
+     * <p>This method enables fine-grained resource management at the operator level.
+     * The minimum resources represent the lower bound, while preferred resources
+     * represent the desired allocation. The actual allocation will be determined
+     * by the scheduler based on availability.
+     *
+     * <p>Example usage:
+     * <pre>{@code
+     * dataStream
+     *     .map(new MyMapper())
+     *     .setResources(
+     *         ResourceSpec.newBuilder().setCpuCores(0.5).setTaskHeapMemory(MemorySize.ofMebiBytes(256)).build(),
+     *         ResourceSpec.newBuilder().setCpuCores(2.0).setTaskHeapMemory(MemorySize.ofMebiBytes(512)).build()
+     *     );
+     * }</pre>
      *
      * @param minResources The minimum resources for this operator.
      * @param preferredResources The preferred resources for this operator.
      * @return The operator with set minimum and preferred resources.
      */
-    private SingleOutputStreamOperator<T> setResources(
+    @PublicEvolving
+    public SingleOutputStreamOperator<T> setResources(
             ResourceSpec minResources, ResourceSpec preferredResources) {
         transformation.setResources(minResources, preferredResources);
 
@@ -194,13 +208,30 @@ public class SingleOutputStreamOperator<T> extends DataStream<T> {
     }
 
     /**
-     * Sets the resources for this operator, the minimum and preferred resources are the same by
-     * default.
+     * Sets the resources for this operator. Both minimum and preferred resources
+     * are set to the same value.
+     *
+     * <p>This is a convenience method for cases where you want to specify exact
+     * resource requirements without a min/max range.
+     *
+     * <p>Example usage:
+     * <pre>{@code
+     * dataStream
+     *     .map(new ComplexMLMapper())
+     *     .setResources(
+     *         ResourceSpec.newBuilder()
+     *             .setCpuCores(4.0)
+     *             .setTaskHeapMemory(MemorySize.ofMebiBytes(4096))
+     *             .setExtendedResourcesMap(Map.of("GPU", 1.0))
+     *             .build()
+     *     );
+     * }</pre>
      *
      * @param resources The resources for this operator.
      * @return The operator with set minimum and preferred resources.
      */
-    private SingleOutputStreamOperator<T> setResources(ResourceSpec resources) {
+    @PublicEvolving
+    public SingleOutputStreamOperator<T> setResources(ResourceSpec resources) {
         transformation.setResources(resources, resources);
 
         return this;

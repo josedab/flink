@@ -19,6 +19,7 @@
 package org.apache.flink.api.common.operators;
 
 import org.apache.flink.annotation.Internal;
+import org.apache.flink.annotation.PublicEvolving;
 import org.apache.flink.api.common.resources.CPUResource;
 import org.apache.flink.api.common.resources.ExternalResource;
 import org.apache.flink.configuration.MemorySize;
@@ -55,8 +56,13 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
  *   <li>Managed Memory
  *   <li>Extended resources
  * </ol>
+ *
+ * <p>This class is part of the enhanced per-operator resource management feature.
+ * Users can specify resource requirements for individual operators using the builder pattern.
+ *
+ * @see Builder
  */
-@Internal
+@PublicEvolving
 public final class ResourceSpec implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -328,10 +334,42 @@ public final class ResourceSpec implements Serializable {
     //  builder
     // ------------------------------------------------------------------------
 
+    /**
+     * Creates a new builder with default values. This is the recommended way to create
+     * a ResourceSpec for per-operator resource management.
+     *
+     * <p>Example usage:
+     * <pre>{@code
+     * ResourceSpec spec = ResourceSpec.newBuilder()
+     *     .setCpuCores(2.0)
+     *     .setTaskHeapMemory(MemorySize.ofMebiBytes(512))
+     *     .build();
+     * }</pre>
+     *
+     * @return A new builder with default values.
+     */
+    public static Builder newBuilder() {
+        return new Builder();
+    }
+
+    /**
+     * Creates a new builder with specified CPU cores and task heap memory.
+     *
+     * @param cpuCores The number of CPU cores.
+     * @param taskHeapMemoryMB The task heap memory in MB.
+     * @return A new builder with the specified values.
+     */
     public static Builder newBuilder(double cpuCores, int taskHeapMemoryMB) {
         return new Builder(new CPUResource(cpuCores), MemorySize.ofMebiBytes(taskHeapMemoryMB));
     }
 
+    /**
+     * Creates a new builder with specified CPU cores and task heap memory.
+     *
+     * @param cpuCores The number of CPU cores.
+     * @param taskHeapMemory The task heap memory.
+     * @return A new builder with the specified values.
+     */
     public static Builder newBuilder(double cpuCores, MemorySize taskHeapMemory) {
         return new Builder(new CPUResource(cpuCores), taskHeapMemory);
     }
@@ -344,6 +382,15 @@ public final class ResourceSpec implements Serializable {
         private MemorySize taskOffHeapMemory = MemorySize.ZERO;
         private MemorySize managedMemory = MemorySize.ZERO;
         private Map<String, ExternalResource> extendedResources = new HashMap<>();
+
+        /**
+         * Creates a builder with default values.
+         * CPU cores defaults to 1.0 and task heap memory to 512MB.
+         */
+        private Builder() {
+            this.cpuCores = new CPUResource(1.0);
+            this.taskHeapMemory = MemorySize.ofMebiBytes(512);
+        }
 
         private Builder(CPUResource cpuCores, MemorySize taskHeapMemory) {
             this.cpuCores = cpuCores;
@@ -404,6 +451,31 @@ public final class ResourceSpec implements Serializable {
                             .collect(
                                     Collectors.toMap(
                                             ExternalResource::getName, Function.identity()));
+            return this;
+        }
+
+        /**
+         * Sets extended resources from a map of resource names to values.
+         * This is a convenience method for specifying GPU, FPGA, or other custom resources.
+         *
+         * <p>Example usage:
+         * <pre>{@code
+         * ResourceSpec spec = ResourceSpec.newBuilder()
+         *     .setCpuCores(2.0)
+         *     .setTaskHeapMemory(MemorySize.ofMebiBytes(4096))
+         *     .setExtendedResourcesMap(Map.of("GPU", 1.0, "FPGA", 2.0))
+         *     .build();
+         * }</pre>
+         *
+         * @param extendedResourcesMap Map of resource names to their values.
+         * @return This builder.
+         */
+        public Builder setExtendedResourcesMap(Map<String, Double> extendedResourcesMap) {
+            this.extendedResources = new HashMap<>();
+            extendedResourcesMap.forEach(
+                    (name, value) ->
+                            this.extendedResources.put(
+                                    name, new ExternalResource(name, value)));
             return this;
         }
 

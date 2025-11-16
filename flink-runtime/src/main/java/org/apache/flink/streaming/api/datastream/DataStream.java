@@ -445,6 +445,58 @@ public class DataStream<T> {
     }
 
     /**
+     * Applies a Map transformation with resource specification on a {@link DataStream}.
+     * The transformation calls a {@link MapFunction} for each element of the DataStream.
+     * Each MapFunction call returns exactly one element.
+     *
+     * <p>This method allows specifying resource requirements for the map operator,
+     * enabling fine-grained resource management.
+     *
+     * <p>Example usage:
+     * <pre>{@code
+     * DataStream<Event> events = ...;
+     * DataStream<ProcessedEvent> processed = events.map(
+     *     new ComplexMapper(),
+     *     ResourceSpec.newBuilder()
+     *         .setCpuCores(2.0)
+     *         .setTaskHeapMemory(MemorySize.ofMebiBytes(1024))
+     *         .build()
+     * );
+     * }</pre>
+     *
+     * @param mapper The MapFunction that is called for each element of the DataStream.
+     * @param resourceSpec The resource specification for this operator.
+     * @param <R> output type
+     * @return The transformed {@link DataStream}.
+     */
+    @PublicEvolving
+    public <R> SingleOutputStreamOperator<R> map(
+            MapFunction<T, R> mapper, ResourceSpec resourceSpec) {
+        TypeInformation<R> outType =
+                TypeExtractor.getMapReturnTypes(
+                        clean(mapper), getType(), Utils.getCallLocationName(), true);
+        return map(mapper, outType).setResources(resourceSpec);
+    }
+
+    /**
+     * Applies a Map transformation with resource specification on a {@link DataStream}.
+     * The transformation calls a {@link MapFunction} for each element of the DataStream.
+     * Each MapFunction call returns exactly one element.
+     *
+     * @param mapper The MapFunction that is called for each element of the DataStream.
+     * @param outputType {@link TypeInformation} for the result type of the function.
+     * @param resourceSpec The resource specification for this operator.
+     * @param <R> output type
+     * @return The transformed {@link DataStream}.
+     */
+    @PublicEvolving
+    public <R> SingleOutputStreamOperator<R> map(
+            MapFunction<T, R> mapper, TypeInformation<R> outputType, ResourceSpec resourceSpec) {
+        return transform("Map", outputType, new StreamMap<>(clean(mapper)))
+                .setResources(resourceSpec);
+    }
+
+    /**
      * Applies a FlatMap transformation on a {@link DataStream}. The transformation calls a {@link
      * FlatMapFunction} for each element of the DataStream. Each FlatMapFunction call can return any
      * number of elements including none. The user can also extend {@link RichFlatMapFunction} to
@@ -479,6 +531,43 @@ public class DataStream<T> {
     public <R> SingleOutputStreamOperator<R> flatMap(
             FlatMapFunction<T, R> flatMapper, TypeInformation<R> outputType) {
         return transform("Flat Map", outputType, new StreamFlatMap<>(clean(flatMapper)));
+    }
+
+    /**
+     * Applies a FlatMap transformation with resource specification on a {@link DataStream}.
+     * The transformation calls a {@link FlatMapFunction} for each element of the DataStream.
+     * Each FlatMapFunction call can return any number of elements including none.
+     *
+     * @param flatMapper The FlatMapFunction that is called for each element of the DataStream.
+     * @param resourceSpec The resource specification for this operator.
+     * @param <R> output type
+     * @return The transformed {@link DataStream}.
+     */
+    @PublicEvolving
+    public <R> SingleOutputStreamOperator<R> flatMap(
+            FlatMapFunction<T, R> flatMapper, ResourceSpec resourceSpec) {
+        TypeInformation<R> outType =
+                TypeExtractor.getFlatMapReturnTypes(
+                        clean(flatMapper), getType(), Utils.getCallLocationName(), true);
+        return flatMap(flatMapper, outType).setResources(resourceSpec);
+    }
+
+    /**
+     * Applies a FlatMap transformation with resource specification on a {@link DataStream}.
+     * The transformation calls a {@link FlatMapFunction} for each element of the DataStream.
+     * Each FlatMapFunction call can return any number of elements including none.
+     *
+     * @param flatMapper The FlatMapFunction that is called for each element of the DataStream.
+     * @param outputType {@link TypeInformation} for the result type of the function.
+     * @param resourceSpec The resource specification for this operator.
+     * @param <R> output type
+     * @return The transformed {@link DataStream}.
+     */
+    @PublicEvolving
+    public <R> SingleOutputStreamOperator<R> flatMap(
+            FlatMapFunction<T, R> flatMapper, TypeInformation<R> outputType, ResourceSpec resourceSpec) {
+        return transform("Flat Map", outputType, new StreamFlatMap<>(clean(flatMapper)))
+                .setResources(resourceSpec);
     }
 
     /**
@@ -533,6 +622,50 @@ public class DataStream<T> {
     }
 
     /**
+     * Applies the given {@link ProcessFunction} with resource specification on the input stream.
+     * The function will be called for every element in the input stream and can produce zero or
+     * more output elements.
+     *
+     * @param processFunction The {@link ProcessFunction} that is called for each element in the stream.
+     * @param resourceSpec The resource specification for this operator.
+     * @param <R> The type of elements emitted by the {@code ProcessFunction}.
+     * @return The transformed {@link DataStream}.
+     */
+    @PublicEvolving
+    public <R> SingleOutputStreamOperator<R> process(
+            ProcessFunction<T, R> processFunction, ResourceSpec resourceSpec) {
+        TypeInformation<R> outType =
+                TypeExtractor.getUnaryOperatorReturnType(
+                        processFunction,
+                        ProcessFunction.class,
+                        0,
+                        1,
+                        TypeExtractor.NO_INDEX,
+                        getType(),
+                        Utils.getCallLocationName(),
+                        true);
+        return process(processFunction, outType).setResources(resourceSpec);
+    }
+
+    /**
+     * Applies the given {@link ProcessFunction} with resource specification on the input stream.
+     * The function will be called for every element in the input stream and can produce zero or
+     * more output elements.
+     *
+     * @param processFunction The {@link ProcessFunction} that is called for each element in the stream.
+     * @param outputType {@link TypeInformation} for the result type of the function.
+     * @param resourceSpec The resource specification for this operator.
+     * @param <R> The type of elements emitted by the {@code ProcessFunction}.
+     * @return The transformed {@link DataStream}.
+     */
+    @PublicEvolving
+    public <R> SingleOutputStreamOperator<R> process(
+            ProcessFunction<T, R> processFunction, TypeInformation<R> outputType, ResourceSpec resourceSpec) {
+        ProcessOperator<T, R> operator = new ProcessOperator<>(clean(processFunction));
+        return transform("Process", outputType, operator).setResources(resourceSpec);
+    }
+
+    /**
      * Applies a Filter transformation on a {@link DataStream}. The transformation calls a {@link
      * FilterFunction} for each element of the DataStream and retains only those element for which
      * the function returns true. Elements for which the function returns false are filtered. The
@@ -544,6 +677,21 @@ public class DataStream<T> {
      */
     public SingleOutputStreamOperator<T> filter(FilterFunction<T> filter) {
         return transform("Filter", getType(), new StreamFilter<>(clean(filter)));
+    }
+
+    /**
+     * Applies a Filter transformation with resource specification on a {@link DataStream}.
+     * The transformation calls a {@link FilterFunction} for each element of the DataStream
+     * and retains only those elements for which the function returns true.
+     *
+     * @param filter The FilterFunction that is called for each element of the DataStream.
+     * @param resourceSpec The resource specification for this operator.
+     * @return The filtered DataStream.
+     */
+    @PublicEvolving
+    public SingleOutputStreamOperator<T> filter(FilterFunction<T> filter, ResourceSpec resourceSpec) {
+        return transform("Filter", getType(), new StreamFilter<>(clean(filter)))
+                .setResources(resourceSpec);
     }
 
     /**
