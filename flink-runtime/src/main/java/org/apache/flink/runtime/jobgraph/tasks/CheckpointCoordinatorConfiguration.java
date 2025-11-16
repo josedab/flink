@@ -71,6 +71,13 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
 
     private final boolean enableCheckpointsAfterTasksFinish;
 
+    // Adaptive checkpointing configuration
+    private final boolean adaptiveCheckpointingEnabled;
+
+    private final long adaptiveMinInterval;
+
+    private final long adaptiveMaxInterval;
+
     /**
      * @deprecated use {@link #builder()}.
      */
@@ -98,7 +105,10 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
                 isUnalignedCheckpoint,
                 0,
                 checkpointIdOfIgnoredInFlightData,
-                false);
+                false,
+                false,
+                10_000L,
+                600_000L);
     }
 
     private CheckpointCoordinatorConfiguration(
@@ -113,7 +123,10 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
             boolean isUnalignedCheckpointsEnabled,
             long alignedCheckpointTimeout,
             long checkpointIdOfIgnoredInFlightData,
-            boolean enableCheckpointsAfterTasksFinish) {
+            boolean enableCheckpointsAfterTasksFinish,
+            boolean adaptiveCheckpointingEnabled,
+            long adaptiveMinInterval,
+            long adaptiveMaxInterval) {
 
         if (checkpointIntervalDuringBacklog < MINIMAL_CHECKPOINT_TIME) {
             // interval of max value means disable periodic checkpoint
@@ -144,6 +157,9 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
         this.alignedCheckpointTimeout = alignedCheckpointTimeout;
         this.checkpointIdOfIgnoredInFlightData = checkpointIdOfIgnoredInFlightData;
         this.enableCheckpointsAfterTasksFinish = enableCheckpointsAfterTasksFinish;
+        this.adaptiveCheckpointingEnabled = adaptiveCheckpointingEnabled;
+        this.adaptiveMinInterval = adaptiveMinInterval;
+        this.adaptiveMaxInterval = adaptiveMaxInterval;
     }
 
     public long getCheckpointInterval() {
@@ -196,6 +212,18 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
 
     public boolean isEnableCheckpointsAfterTasksFinish() {
         return enableCheckpointsAfterTasksFinish;
+    }
+
+    public boolean isAdaptiveCheckpointingEnabled() {
+        return adaptiveCheckpointingEnabled;
+    }
+
+    public long getAdaptiveMinInterval() {
+        return adaptiveMinInterval;
+    }
+
+    public long getAdaptiveMaxInterval() {
+        return adaptiveMaxInterval;
     }
 
     @Override
@@ -283,6 +311,9 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
         private long alignedCheckpointTimeout = 0;
         private long checkpointIdOfIgnoredInFlightData;
         private boolean enableCheckpointsAfterTasksFinish;
+        private boolean adaptiveCheckpointingEnabled = false;
+        private long adaptiveMinInterval = 10_000; // 10 seconds default
+        private long adaptiveMaxInterval = 600_000; // 10 minutes default
 
         public CheckpointCoordinatorConfiguration build() {
             return new CheckpointCoordinatorConfiguration(
@@ -297,7 +328,10 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
                     isUnalignedCheckpointsEnabled,
                     alignedCheckpointTimeout,
                     checkpointIdOfIgnoredInFlightData,
-                    enableCheckpointsAfterTasksFinish);
+                    enableCheckpointsAfterTasksFinish,
+                    adaptiveCheckpointingEnabled,
+                    adaptiveMinInterval,
+                    adaptiveMaxInterval);
         }
 
         public CheckpointCoordinatorConfigurationBuilder setCheckpointInterval(
@@ -368,6 +402,24 @@ public class CheckpointCoordinatorConfiguration implements Serializable {
         public CheckpointCoordinatorConfigurationBuilder setEnableCheckpointsAfterTasksFinish(
                 boolean enableCheckpointsAfterTasksFinish) {
             this.enableCheckpointsAfterTasksFinish = enableCheckpointsAfterTasksFinish;
+            return this;
+        }
+
+        public CheckpointCoordinatorConfigurationBuilder setAdaptiveCheckpointingEnabled(
+                boolean adaptiveCheckpointingEnabled) {
+            this.adaptiveCheckpointingEnabled = adaptiveCheckpointingEnabled;
+            return this;
+        }
+
+        public CheckpointCoordinatorConfigurationBuilder setAdaptiveMinInterval(
+                long adaptiveMinInterval) {
+            this.adaptiveMinInterval = adaptiveMinInterval;
+            return this;
+        }
+
+        public CheckpointCoordinatorConfigurationBuilder setAdaptiveMaxInterval(
+                long adaptiveMaxInterval) {
+            this.adaptiveMaxInterval = adaptiveMaxInterval;
             return this;
         }
     }

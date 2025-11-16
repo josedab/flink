@@ -256,6 +256,15 @@ public class CheckpointCoordinator {
 
     private boolean forceFullSnapshot;
 
+    // Adaptive checkpointing fields
+    private final boolean adaptiveCheckpointingEnabled;
+    private final long adaptiveMinInterval;
+    private final long adaptiveMaxInterval;
+    @GuardedBy("lock")
+    private long currentAdaptiveInterval;
+    private final AdaptiveIntervalStrategy adaptiveIntervalStrategy;
+    private final AdaptiveCheckpointMetricsCollector metricsCollector;
+
     // --------------------------------------------------------------------------------------------
 
     public CheckpointCoordinator(
@@ -385,6 +394,25 @@ public class CheckpointCoordinator {
                         this.checkpointsCleaner::getNumberOfCheckpointsToClean);
         this.statsTracker = checkNotNull(statsTracker, "Statistic tracker can not be null");
         this.vertexFinishedStateCheckerFactory = checkNotNull(vertexFinishedStateCheckerFactory);
+
+        // Initialize adaptive checkpointing
+        this.adaptiveCheckpointingEnabled = chkConfig.isAdaptiveCheckpointingEnabled();
+        this.adaptiveMinInterval = chkConfig.getAdaptiveMinInterval();
+        this.adaptiveMaxInterval = chkConfig.getAdaptiveMaxInterval();
+        this.currentAdaptiveInterval = baseInterval; // Start with base interval
+        if (adaptiveCheckpointingEnabled) {
+            this.adaptiveIntervalStrategy = new RuleBasedIntervalStrategy();
+            this.metricsCollector = new AdaptiveCheckpointMetricsCollector(
+                    statsTracker, failureManager, backlogOperators);
+            LOG.info(
+                    "Adaptive checkpointing enabled. Min interval: {}ms, Max interval: {}ms, Base interval: {}ms",
+                    adaptiveMinInterval,
+                    adaptiveMaxInterval,
+                    baseInterval);
+        } else {
+            this.adaptiveIntervalStrategy = null;
+            this.metricsCollector = null;
+        }
     }
 
     // --------------------------------------------------------------------------------------------
@@ -1415,6 +1443,15 @@ public class CheckpointCoordinator {
             // Finalize the statsCallback and give the completed checkpoint a
             // callback for discards.
             statsTracker.reportCompletedCheckpoint(completedCheckpointStats);
+
+            // Record checkpoint completion for adaptive checkpointing
+            if (adaptiveCheckpointingEnabled && metricsCollector != null) {
+                metricsCollector.recordCheckpoint(
+                        completedCheckpoint.getCheckpointID(),
+                        completedCheckpointStats.getEndToEndDuration(),
+                        completedCheckpointStats.getStateSize(),
+                        true);
+            }
         }
     }
 
@@ -1988,10 +2025,42 @@ public class CheckpointCoordinator {
 
     /**
      * Gets the checkpoint interval. Its value might vary depending on whether there is processing
-     * backlog.
+     * backlog or if adaptive checkpointing is enabled.
      */
     private long getCurrentCheckpointInterval() {
+        if (adaptiveCheckpointingEnabled) {
+            return getAdaptiveCheckpointInterval();
+        }
         return backlogOperators.isEmpty() ? baseInterval : baseIntervalDuringBacklog;
+    }
+
+    /**
+     * Calculate the adaptive checkpoint interval based on runtime metrics.
+     */
+    private long getAdaptiveCheckpointInterval() {
+        assert Thread.holdsLock(lock);
+
+        // Collect current metrics
+        AdaptiveCheckpointMetrics metrics = metricsCollector.collectMetrics();
+
+        // Calculate next interval using the strategy
+        long nextInterval = adaptiveIntervalStrategy.calculateNextInterval(
+                currentAdaptiveInterval,
+                metrics,
+                adaptiveMinInterval,
+                adaptiveMaxInterval);
+
+        // Update current interval
+        if (nextInterval != currentAdaptiveInterval) {
+            LOG.debug(
+                    "Adaptive checkpoint interval changed from {}ms to {}ms. Reason: {}",
+                    currentAdaptiveInterval,
+                    nextInterval,
+                    adaptiveIntervalStrategy.getAdaptationReason());
+            currentAdaptiveInterval = nextInterval;
+        }
+
+        return currentAdaptiveInterval;
     }
 
     public long getCheckpointTimeout() {
@@ -2280,6 +2349,16 @@ public class CheckpointCoordinator {
                         job,
                         getStatsCallback(pendingCheckpoint),
                         statsTracker);
+
+                // Record checkpoint failure for adaptive checkpointing
+                if (adaptiveCheckpointingEnabled && metricsCollector != null) {
+                    metricsCollector.recordCheckpoint(
+                            pendingCheckpoint.getCheckpointID(),
+                            0, // Duration unknown for failed checkpoints
+                            0, // Size unknown for failed checkpoints
+                            false);
+                    metricsCollector.recordFailure(System.currentTimeMillis());
+                }
             } finally {
                 sendAbortedMessages(
                         pendingCheckpoint.getCheckpointPlan().getTasksToCommitTo(),
