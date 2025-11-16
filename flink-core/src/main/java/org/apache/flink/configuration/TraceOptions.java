@@ -267,5 +267,80 @@ public class TraceOptions {
                                     .linebreak()
                                     .build());
 
+    // ------------------------------------------------------------------------
+    //  Distributed Tracing Options (OpenTelemetry)
+    // ------------------------------------------------------------------------
+
+    /**
+     * Enables distributed tracing for record-level observability using OpenTelemetry.
+     */
+    @Experimental
+    @Documentation.Section(value = Documentation.Sections.EXPERT_TRACING, position = 1)
+    public static final ConfigOption<Boolean> DISTRIBUTED_TRACING_ENABLED =
+            key("tracing.distributed.enabled")
+                    .booleanType()
+                    .defaultValue(false)
+                    .withDescription(
+                            "Enables distributed tracing for record-level observability using OpenTelemetry. "
+                                    + "When enabled, Flink will create spans for operator processing and propagate tracing context through the dataflow.");
+
+    /**
+     * The sampling rate for distributed tracing (0.0 to 1.0).
+     */
+    @Experimental
+    @Documentation.Section(value = Documentation.Sections.EXPERT_TRACING, position = 2)
+    public static final ConfigOption<Double> DISTRIBUTED_TRACING_SAMPLING_RATE =
+            key("tracing.distributed.sampling-rate")
+                    .doubleType()
+                    .defaultValue(0.01)
+                    .withDescription(
+                            "The sampling rate for distributed tracing, as a value between 0.0 and 1.0. "
+                                    + "A value of 0.01 means 1% of records will be traced. "
+                                    + "Records with existing trace context (from upstream systems) are always traced regardless of this setting.");
+
+    /**
+     * The sampling strategy for distributed tracing.
+     */
+    @Experimental
+    @Documentation.Section(value = Documentation.Sections.EXPERT_TRACING, position = 3)
+    public static final ConfigOption<String> DISTRIBUTED_TRACING_SAMPLING_STRATEGY =
+            key("tracing.distributed.sampling-strategy")
+                    .stringType()
+                    .defaultValue("probabilistic")
+                    .withDescription(
+                            "The sampling strategy for distributed tracing. Possible values:\n"
+                                    + "  - 'always': Sample all records (may have significant performance impact)\n"
+                                    + "  - 'never': Disable sampling (only trace records with existing context)\n"
+                                    + "  - 'probabilistic' (default): Sample based on configured sampling rate");
+
+    /**
+     * The OpenTelemetry exporter endpoint for distributed tracing.
+     */
+    @Experimental
+    @Documentation.Section(value = Documentation.Sections.EXPERT_TRACING, position = 4)
+    public static final ConfigOption<String> DISTRIBUTED_TRACING_EXPORTER_ENDPOINT =
+            key("tracing.distributed.exporter.endpoint")
+                    .stringType()
+                    .noDefaultValue()
+                    .withDescription(
+                            "The endpoint URL for the OpenTelemetry exporter (e.g., http://jaeger:4317 for OTLP, http://zipkin:9411/api/v2/spans for Zipkin). "
+                                    + "If not specified, traces will be exported to the default OpenTelemetry collector endpoint.");
+
+    /**
+     * The OpenTelemetry exporter type for distributed tracing.
+     */
+    @Experimental
+    @Documentation.Section(value = Documentation.Sections.EXPERT_TRACING, position = 5)
+    public static final ConfigOption<String> DISTRIBUTED_TRACING_EXPORTER_TYPE =
+            key("tracing.distributed.exporter.type")
+                    .stringType()
+                    .defaultValue("otlp")
+                    .withDescription(
+                            "The type of OpenTelemetry exporter to use. Possible values:\n"
+                                    + "  - 'otlp' (default): OpenTelemetry Protocol (OTLP) exporter\n"
+                                    + "  - 'jaeger': Jaeger exporter\n"
+                                    + "  - 'zipkin': Zipkin exporter\n"
+                                    + "  - 'logging': Logging exporter for debugging");
+
     private TraceOptions() {}
 }

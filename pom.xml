@@ -224,6 +224,9 @@ under the License.
 		<test.unit.pattern>**/*Test.*</test.unit.pattern>
 		<snappy.java.version>1.1.10.7</snappy.java.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
+		<!-- OpenTelemetry for distributed tracing -->
+		<opentelemetry.version>1.32.0</opentelemetry.version>
+		<opentelemetry-alpha.version>1.32.0-alpha</opentelemetry-alpha.version>
 	</properties>
 
 	<dependencies>
@@ -598,6 +601,45 @@ under the License.
 				<groupId>org.apache.avro</groupId>
 				<artifactId>avro</artifactId>
 				<version>${avro.version}</version>
+			</dependency>
+
+			<!-- OpenTelemetry BOM for distributed tracing -->
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-bom</artifactId>
+				<version>${opentelemetry.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-api</artifactId>
+				<version>${opentelemetry.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-sdk</artifactId>
+				<version>${opentelemetry.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-sdk-trace</artifactId>
+				<version>${opentelemetry.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-exporter-otlp</artifactId>
+				<version>${opentelemetry.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-context</artifactId>
+				<version>${opentelemetry.version}</version>
 			</dependency>
 
 			<!-- For dependency convergence -->

@@ -19,6 +19,10 @@ package org.apache.flink.streaming.runtime.streamrecord;
 
 import org.apache.flink.annotation.Internal;
 
+import io.opentelemetry.context.Context;
+
+import javax.annotation.Nullable;
+
 /**
  * One value in a data stream. This stores the value and an optional associated timestamp.
  *
@@ -35,6 +39,9 @@ public final class StreamRecord<T> extends StreamElement {
 
     /** Flag whether the timestamp is actually set. */
     private boolean hasTimestamp;
+
+    /** The tracing context for distributed tracing (optional). */
+    @Nullable private Context tracingContext;
 
     /** Creates a new StreamRecord. The record does not have a timestamp. */
     public StreamRecord(T value) {
@@ -130,28 +137,53 @@ public final class StreamRecord<T> extends StreamElement {
     }
 
     // ------------------------------------------------------------------------
+    //  Tracing Context
+    // ------------------------------------------------------------------------
+
+    /**
+     * Gets the tracing context for distributed tracing.
+     *
+     * @return The tracing context, or null if not set
+     */
+    @Nullable
+    public Context getTracingContext() {
+        return tracingContext;
+    }
+
+    /**
+     * Sets the tracing context for distributed tracing.
+     *
+     * @param context The tracing context to set
+     */
+    public void setTracingContext(@Nullable Context context) {
+        this.tracingContext = context;
+    }
+
+    // ------------------------------------------------------------------------
     //  Copying
     // ------------------------------------------------------------------------
 
     /**
      * Creates a copy of this stream record. Uses the copied value as the value for the new record,
-     * i.e., only copies timestamp fields.
+     * i.e., only copies timestamp and tracing context fields.
      */
     public StreamRecord<T> copy(T valueCopy) {
         StreamRecord<T> copy = new StreamRecord<>(valueCopy);
         copy.timestamp = this.timestamp;
         copy.hasTimestamp = this.hasTimestamp;
+        copy.tracingContext = this.tracingContext;
         return copy;
     }
 
     /**
      * Copies this record into the new stream record. Uses the copied value as the value for the new
-     * record, i.e., only copies timestamp fields.
+     * record, i.e., only copies timestamp and tracing context fields.
      */
     public void copyTo(T valueCopy, StreamRecord<T> target) {
         target.value = valueCopy;
         target.timestamp = this.timestamp;
         target.hasTimestamp = this.hasTimestamp;
+        target.tracingContext = this.tracingContext;
     }
 
     // ------------------------------------------------------------------------
